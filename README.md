@@ -8,6 +8,8 @@ Nushell modules for [op](https://github.com/quietlight/op).
   browse/fork sessions, `:m [model]` pick/set model, `:h [goal]` hand off to a
   new session, `:n` new session, `:q` quit. `@path` attaches files via `--context`.
 - **`pi-session-view.nu`**: standalone renderer for op/pi `.jsonl` session logs.
+- **`strip-session-images.nu`**: replace base64 images in old session logs with a
+  `[image deleted …, sha256 …]` placeholder to reclaim disk (dry run unless `--apply`).
 - **`hop-reader.nu`**: optional `@path` Tab completion for `hop` (requires a
   patched nushell with `input --completer`).
 
