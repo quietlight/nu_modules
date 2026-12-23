@@ -277,15 +277,43 @@ def update-edit [state: record, cfg: record, skill: string] {
     edit-and-send $state $cfg $seed null "buffer not saved — nothing sent"
 }
 
+# Existing files named by @path tokens. Paths may be quoted (completion quotes names with spaces),
+# and an unquoted path may be followed by punctuation, as in "see @README.md, please".
+def at-files [line: string]: nothing -> list<string> {
+    $line
+    | parse -r r#'(?:^|\s)@(`[^`]+`|'[^']+'|"[^"]+"|\S+)'#
+    | get capture0
+    | each {|tok|
+        let path = $tok | str replace -r r#'^[`'"](.+)[`'"]$'# '$1'
+        [$path ($path | str replace -r '[,.;:!?)]+$' '')]
+        | where {|p| ($p | path type) == "file" }
+        | first 1
+    }
+    | flatten
+    | uniq
+}
+
+# Complete the @path token before the cursor, which may hold spaces if its path is quoted.
+def complete-at-path [before: string]: nothing -> list<record> {
+    let tok = (
+        $before
+        | parse -r r#'(?:^|\s)(@(?:`[^`]*(?:`\S*)?|'[^']*(?:'\S*)?|"[^"]*(?:"\S*)?|\S*))$'#
+        | get -o 0.capture0
+    )
+    if $tok == null { return [] }
+    let end = $before | str length
+    let span = {start: ($end - ($tok | str length)), end: $end}
+    let path = $tok | str substring 1..
+    # Drop the quotes: completion adds them back where a name needs them.
+    let quote = $path | parse -r r#'^([`'"])'# | get -o 0.capture0
+    let path = if $quote == null { $path } else { $path | str replace -a $quote '' }
+    # --type path avoids PATH binary completion.
+    $path | commandline complete --type path | each {|c| {value: $"@($c)", span: $span} }
+}
+
 # Plain prompt: attach existing @path tokens via --context (non-files like @skill pass through).
 def update-send [state: record, cfg: record, line: string] {
-    let at_files = (
-        $line
-        | parse -r '(?:^|\s)@(\S+)'
-        | get capture0
-        | uniq
-        | where {|p| ($p | path type) == "file" }
-    )
+    let at_files = (at-files $line)
     run-send $state $cfg {prompt: [$line], from: null, contexts: $at_files}
 }
 
@@ -374,16 +402,7 @@ export def main [
         tools: $tools
         context: $context
         max_steps: $max_steps
-        # Complete @path tokens as file paths (--type path avoids PATH binary completion).
-        completer: {|buf, pos|
-            let before = $buf | str substring 0..<$pos
-            let tok = $before | split row -r '\s+' | last
-            if ($tok | str starts-with "@") {
-                let start = ($before | str length) - ($tok | str length)
-                ($tok | str substring 1..) | commandline complete --type path
-                | each {|c| {value: $"@($c)", start: $start, end: $pos} }
-            } else { [] }
-        }
+        completer: {|buf, pos| complete-at-path ($buf | str substring 0..<$pos) }
     }
     dim "@path TAB -> attach context · :e [file] -> edit prompt · :h [goal] -> handoff · :l [n] -> browse sessions · :m [model] -> pick/set model · :n -> new thread · :q -> quit"
     # Resolve branch tip up front for --session when --parent is unset.
