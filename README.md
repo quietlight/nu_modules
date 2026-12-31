@@ -10,8 +10,8 @@ Nushell modules for [op](https://github.com/quietlight/op).
 - **`pi-session-view.nu`**: standalone renderer for op/pi `.jsonl` session logs.
 - **`strip-session-images.nu`**: replace base64 images in old session logs with a
   `[image deleted …, sha256 …]` placeholder to reclaim disk (dry run unless `--apply`).
-- **`hop-reader.nu`**: optional `@path` Tab completion for `hop` (requires a
-  patched nushell with `input --completer`).
+- **`hop-reader.nu`**: optional `@path` Tab completion for `hop` (requires
+  Nushell 0.118.1+ for `input --completer`).
 
 ## Use
 

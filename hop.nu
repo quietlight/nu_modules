@@ -281,8 +281,8 @@ def update-edit [state: record, cfg: record, skill: string] {
 # and an unquoted path may be followed by punctuation, as in "see @README.md, please".
 def at-files [line: string]: nothing -> list<string> {
     $line
-    | parse -r r#'(?:^|\s)@(`[^`]+`|'[^']+'|"[^"]+"|\S+)'#
-    | get capture0
+    | parse -r r#'(?:^|\s)@(?<tok>`[^`]+`|'[^']+'|"[^"]+"|\S+)'#
+    | get tok
     | each {|tok|
         let path = $tok | str replace -r r#'^[`'"](.+)[`'"]$'# '$1'
         [$path ($path | str replace -r '[,.;:!?)]+$' '')]
@@ -297,15 +297,15 @@ def at-files [line: string]: nothing -> list<string> {
 def complete-at-path [before: string]: nothing -> list<record> {
     let tok = (
         $before
-        | parse -r r#'(?:^|\s)(@(?:`[^`]*(?:`\S*)?|'[^']*(?:'\S*)?|"[^"]*(?:"\S*)?|\S*))$'#
-        | get -o 0.capture0
+        | parse -r r#'(?:^|\s)(?<tok>@(?:`[^`]*(?:`\S*)?|'[^']*(?:'\S*)?|"[^"]*(?:"\S*)?|\S*))$'#
+        | get -o 0.tok
     )
     if $tok == null { return [] }
     let end = $before | str length
     let span = {start: ($end - ($tok | str length)), end: $end}
     let path = $tok | str substring 1..
     # Drop the quotes: completion adds them back where a name needs them.
-    let quote = $path | parse -r r#'^([`'"])'# | get -o 0.capture0
+    let quote = $path | parse -r r#'^(?<quote>[`'"])'# | get -o 0.quote
     let path = if $quote == null { $path } else { $path | str replace -a $quote '' }
     # --type path avoids PATH binary completion.
     $path | commandline complete --type path | each {|c| {value: $"@($c)", span: $span} }
